@@ -8,7 +8,7 @@
 
 | Платформа | Прямая ссылка | Как устанавливать |
 |---|---|---|
-| **🤖 Android** *(Samsung, Xiaomi, Pixel, Poco и др., Android 8.0+)* | **[📥 Скачать NURSOUND-v2.9.3-universal.apk (55 МБ)](https://github.com/NurkhatSaparali/NURSOUND_MusicPlayer/raw/apk-releases/NURSOUND-v2.9.3-universal.apk)** | Скачать `.apk` прямо на телефон → нажать «Установить» |
+| **🤖 Android** *(Samsung, Xiaomi, Pixel, Poco и др., Android 8.0+)* | **[📥 Скачать NURSOUND-v2.9.4-universal.apk (55 МБ)](https://github.com/NurkhatSaparali/NURSOUND_MusicPlayer/raw/apk-releases/NURSOUND-v2.9.4-universal.apk)** | Скачать `.apk` прямо на телефон → нажать «Установить» |
 | **🍎 iPhone (iOS 16+)** | **[📥 Скачать iOS .IPA (v2.9.0, 33 МБ)](https://github.com/maxrave-dev/SimpMusic/releases/download/v2.9.0/SimpMusic-2.9.0-c2162d5-unsigned.ipa)** + источник SideStore/AltStore ниже | Через бесплатный **SideStore** / **AltStore** / **Sideloadly** *(см. инструкцию ниже)* |
 
 > ⚠️ **Важно:** файл `.apk` подходит **только для Android**, на iPhone он не откроется. Для **iPhone** нужен файл `.ipa` (или источник SideStore/AltStore из раздела ниже).
@@ -17,7 +17,7 @@
 
 ## 🤖 Подробная инструкция для Android
 
-1. Нажмите на ссылку: **[Скачать NURSOUND-v2.9.3-universal.apk (единый универсальный файл)](https://github.com/NurkhatSaparali/NURSOUND_MusicPlayer/raw/apk-releases/NURSOUND-v2.9.3-universal.apk)** *(подходит для любых процессоров: `arm64-v8a`, `armeabi-v7a`, `x86_64`, проверен на эмуляторе Android 14)*.
+1. Нажмите на ссылку: **[Скачать NURSOUND-v2.9.4-universal.apk (единый универсальный файл)](https://github.com/NurkhatSaparali/NURSOUND_MusicPlayer/raw/apk-releases/NURSOUND-v2.9.4-universal.apk)** *(подходит для любых процессоров: `arm64-v8a`, `armeabi-v7a`, `x86_64`, проверен на эмуляторе Android 14)*.
 2. Откройте скачанный файл в «Загрузках» и нажмите **«Установить»**.
    - Если Android спросит разрешение на установку неизвестных приложений из браузера — включите тумблер **«Разрешить»**.
    - Если у вас уже стояла старая версия NURSOUND — новая просто установится поверх, **все плейлисты и лайки сохранятся**.

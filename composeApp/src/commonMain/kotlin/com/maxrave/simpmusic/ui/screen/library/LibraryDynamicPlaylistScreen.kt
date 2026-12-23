@@ -224,6 +224,7 @@ fun LibraryDynamicPlaylistScreen(
     }
 
     val listState = rememberLazyListState()
+    com.maxrave.simpmusic.ui.component.ViewportStreamPrefetchByKeyEffect(listState)
     LazyColumn(
         state = listState,
         modifier = Modifier.hazeSource(hazeState),
@@ -478,7 +479,13 @@ fun LibraryDynamicPlaylistScreen(
             }
             items(
                 songs,
-                key = { it.hashCode() },
+                key = {
+                    if (type == LibraryDynamicPlaylistType.Downloaded || type == LibraryDynamicPlaylistType.Cached) {
+                        it.hashCode()
+                    } else {
+                        "${it.videoId}item_${it.hashCode()}"
+                    }
+                },
             ) { song ->
                 SongFullWidthItems(
                     songEntity = song,

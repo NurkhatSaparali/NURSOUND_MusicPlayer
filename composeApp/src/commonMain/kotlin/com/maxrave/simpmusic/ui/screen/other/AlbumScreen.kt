@@ -175,6 +175,7 @@ fun AlbumScreen(
     }
 
     val lazyState = rememberLazyListState()
+    com.maxrave.simpmusic.ui.component.ViewportStreamPrefetchByKeyEffect(lazyState)
     val firstItemVisible by remember {
         derivedStateOf {
             lazyState.firstVisibleItemIndex == 0

@@ -184,6 +184,7 @@ class SharedViewModel(
     var showedUpdateDialog: Boolean = false
 
     private val appIdentity: AppIdentity by inject()
+    private val streamPrefetchManager: com.maxrave.simpmusic.utils.StreamPrefetchManager by inject()
 
     private val _isCheckingUpdate = MutableStateFlow(false)
     val isCheckingUpdate: StateFlow<Boolean> = _isCheckingUpdate
@@ -870,11 +871,24 @@ class SharedViewModel(
                     }.distinctUntilChanged()
                         .collect { isLive -> _timeline.update { it.copy(isLive = isLive) } }
                 }
+            val prefetchQueueJob =
+                launch {
+                    combine(mediaPlayerHandler.nowPlayingState, mediaPlayerHandler.queueData) { state, queue ->
+                        val currentId = state.songEntity?.videoId?.takeIf { it.isNotBlank() }
+                            ?: state.mediaItem.mediaId.takeIf { it.isNotBlank() }
+                        val queueIds = queue?.data?.listTracks?.map { it.videoId }.orEmpty()
+                        Pair(currentId, queueIds)
+                    }.distinctUntilChanged()
+                        .collectLatest { (currentId, queueIds) ->
+                            streamPrefetchManager.prefetchQueueUpcoming(currentId, queueIds)
+                        }
+                }
             job1.join()
             controllerJob.join()
             sleepTimerJob.join()
             playlistNameJob.join()
             liveStreamJob.join()
+            prefetchQueueJob.join()
         }
         // Reset downloading songs & playlists to not downloaded
         checkAllDownloadingSongs()

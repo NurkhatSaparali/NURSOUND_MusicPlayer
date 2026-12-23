@@ -96,6 +96,8 @@ kotlin {
 
             api(projects.media3)
             api(projects.media3Ui)
+            implementation(libs.media3.exoplayer)
+            implementation(libs.media3.datasource.okhttp)
 
             // Google Cast (gated: real SDK for full builds, no-op stub for FOSS builds)
             if (isFullBuild) {

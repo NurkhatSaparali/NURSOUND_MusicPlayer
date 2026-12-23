@@ -41,10 +41,17 @@ import com.maxrave.simpmusic.viewModel.TasteViewModel
 import com.maxrave.simpmusic.viewModel.WrappedViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
+import com.maxrave.simpmusic.utils.StreamPrefetchManager
 import com.maxrave.simpmusic.viewModel.MediaQualityViewModel
 
 val viewModelModule =
     module {
+        single {
+            StreamPrefetchManager(
+                get(),
+                get(),
+            )
+        }
         single {
             SharedViewModel(
                 get(),
