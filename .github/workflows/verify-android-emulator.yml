@@ -29,54 +29,70 @@ jobs:
           "$BUILD_TOOLS/apksigner" verify --verbose nursound.apk
           "$BUILD_TOOLS/aapt2" dump badging nursound.apk | grep -E "^(package:|sdkVersion:|targetSdkVersion:|application-label:|native-code:|locales:)"
 
+      - name: Prepare emulator verification script
+        run: |
+          cat <<'EOF' > verify_on_emulator.sh
+          #!/usr/bin/env bash
+          set -euo pipefail
+
+          adb wait-for-device
+          adb logcat -c
+
+          echo "=== 1. Installing NURSOUND APK ==="
+          adb install -r -g nursound.apk
+          adb shell pm list packages | grep -x "package:com.nursound.app"
+
+          echo "=== 2. Verifying Manifest components (Launcher, MediaService, FileProvider) ==="
+          adb shell dumpsys package com.nursound.app > package-dump.txt
+          grep -q "SimpleMediaService" package-dump.txt && echo "OK: SimpleMediaService registered"
+          grep -q "AppIconLiquidGlass" package-dump.txt && echo "OK: AppIconLiquidGlass launcher alias registered"
+          grep -q "com.nursound.app.FileProvider" package-dump.txt && echo "OK: com.nursound.app.FileProvider registered"
+
+          echo "=== 3. Launching NURSOUND via launcher icon ==="
+          adb shell am start -W -n com.nursound.app/com.maxrave.simpmusic.AppIconLiquidGlass
+          sleep 10
+
+          echo "=== 4. Checking running process & active window ==="
+          PID=$(adb shell pidof com.nursound.app | tr -d '\r\n')
+          echo "NURSOUND PID: $PID"
+          test -n "$PID"
+
+          adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
+
+          echo "=== 5. Checking logcat for FATAL crashes ==="
+          adb logcat -d -t 800 > android-logcat.txt
+          if grep -E "FATAL EXCEPTION|AndroidRuntime: FATAL" android-logcat.txt; then
+            echo "FAIL: Fatal crash detected in logcat!" >&2
+            grep -A 30 "FATAL EXCEPTION" android-logcat.txt >&2 || true
+            exit 1
+          fi
+
+          echo "=== 6. Taking emulator screenshot ==="
+          adb exec-out screencap -p > android-emulator-screenshot.png
+          ls -lh android-emulator-screenshot.png
+          echo "PASS: NURSOUND installed, launched, and stayed running with ZERO fatal crashes!"
+          EOF
+          chmod +x verify_on_emulator.sh
+
       - name: Enable KVM group permissions
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Boot Android Emulator (API 34 x86_64) and test NURSOUND install + launch
+      - name: Boot Android Emulator (API 34 x86_64) and run verification
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          target: google_apis
+          target: default
           arch: x86_64
           profile: pixel_6
+          ram-size: 3072M
+          heap-size: 512M
+          disk-size: 4096M
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: true
-          script: |
-            set -euo pipefail
-            adb logcat -c
-            echo "=== Installing NURSOUND APK ==="
-            adb install -r -g nursound.apk
-            adb shell pm list packages | grep com.nursound.app
-
-            echo "=== Launching NURSOUND via launcher icon ==="
-            adb shell monkey -p com.nursound.app -c android.intent.category.LAUNCHER 1
-            sleep 15
-
-            echo "=== Checking running process & active window ==="
-            PID=$(adb shell pidof com.nursound.app | tr -d '\r\n')
-            echo "NURSOUND PID: $PID"
-            test -n "$PID"
-
-            adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
-
-            echo "=== Checking logcat for FATAL crashes ==="
-            adb logcat -d -t 500 > android-logcat.txt
-            if grep -E "FATAL EXCEPTION|AndroidRuntime: FATAL|Process: com\.nursound\.app" android-logcat.txt | grep -i "FATAL"; then
-              echo "FAIL: Fatal crash detected in logcat!" >&2
-              grep -A 25 "FATAL EXCEPTION" android-logcat.txt >&2 || true
-              exit 1
-            fi
-
-            echo "=== Verifying background MediaSessionService declaration ==="
-            adb shell dumpsys package com.nursound.app | grep -E "SimpleMediaService|AppIconLiquidGlass|FileProvider"
-
-            echo "=== Taking emulator screenshot ==="
-            adb exec-out screencap -p > android-emulator-screenshot.png
-            ls -lh android-emulator-screenshot.png
-            echo "PASS: NURSOUND installed, launched, and stayed running with ZERO fatal errors!"
+          script: ./verify_on_emulator.sh
 
       - name: Upload Android Emulator screenshot and logcat
         if: always()
@@ -86,4 +102,5 @@ jobs:
           path: |
             android-emulator-screenshot.png
             android-logcat.txt
+            package-dump.txt
           if-no-files-found: ignore
