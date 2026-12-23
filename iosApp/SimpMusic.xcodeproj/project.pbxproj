@@ -245,7 +245,7 @@
 					"-lsqlite3",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.maxrave.simpmusic;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nursound.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -283,7 +283,7 @@
 					"-lsqlite3",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.maxrave.simpmusic;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nursound.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;

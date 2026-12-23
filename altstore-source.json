@@ -1,0 +1,30 @@
+{
+  "name": "NURSOUND",
+  "subtitle": "Free YouTube Music Player for iOS (based on SimpMusic)",
+  "description": "Free open-source YouTube Music player without ads or subscriptions, with background playback, lyrics, and offline downloads.",
+  "iconURL": "https://raw.githubusercontent.com/NurkhatSaparali/NURSOUND_MusicPlayer/main/iosApp/SimpMusic/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+  "website": "https://github.com/NurkhatSaparali/NURSOUND_MusicPlayer",
+  "tintColor": "#1ED760",
+  "apps": [
+    {
+      "name": "NURSOUND",
+      "bundleIdentifier": "com.nursound.app",
+      "developerName": "NurkhatSaparali (based on SimpMusic)",
+      "subtitle": "YouTube Music without ads or subscriptions",
+      "localizedDescription": "NURSOUND is a free, open-source YouTube Music client (based on SimpMusic v2.9.0) with background playback, synchronized lyrics, offline downloads, playlists, and equalizer.",
+      "iconURL": "https://raw.githubusercontent.com/NurkhatSaparali/NURSOUND_MusicPlayer/main/iosApp/SimpMusic/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+      "tintColor": "#1ED760",
+      "category": "entertainment",
+      "versions": [
+        {
+          "version": "2.9.0",
+          "date": "2026-12-23",
+          "size": 35000000,
+          "downloadURL": "https://github.com/NurkhatSaparali/NURSOUND_MusicPlayer/releases/download/nursound-v2.9.0/NURSOUND-v2.9.0-ios-unsigned.ipa",
+          "localizedDescription": "NURSOUND v2.9.0 based on SimpMusic v2.9.0: YouTube Music streaming, background audio, synced lyrics, playlists, offline cache, Russian & English UI.",
+          "minOSVersion": "16.0"
+        }
+      ]
+    }
+  ]
+}
