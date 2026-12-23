@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -31,7 +30,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -46,20 +44,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.maxrave.simpmusic.ui.icon.CheckCircle
 import com.maxrave.simpmusic.ui.icon.MusicNote
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.typo
+import com.maxrave.simpmusic.utils.SpotifyPlaylistImporter
 import com.maxrave.simpmusic.viewModel.UnifiedImportStatus
 import com.maxrave.simpmusic.viewModel.UnifiedImportViewModel
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.cancel
-import simpmusic.composeapp.generated.resources.log_in_to_spotify
+import simpmusic.composeapp.generated.resources.tunemymusic_login_yt
+import simpmusic.composeapp.generated.resources.tunemymusic_open_button
+import simpmusic.composeapp.generated.resources.tunemymusic_step1
+import simpmusic.composeapp.generated.resources.tunemymusic_step2
+import simpmusic.composeapp.generated.resources.tunemymusic_tab
+import simpmusic.composeapp.generated.resources.tunemymusic_yt_connected
+import simpmusic.composeapp.generated.resources.tunemymusic_yt_playlists_hint
 import simpmusic.composeapp.generated.resources.unified_import_combine_hint
 import simpmusic.composeapp.generated.resources.unified_import_create_new
 import simpmusic.composeapp.generated.resources.unified_import_destination
@@ -68,25 +75,23 @@ import simpmusic.composeapp.generated.resources.unified_import_importing
 import simpmusic.composeapp.generated.resources.unified_import_link_hint
 import simpmusic.composeapp.generated.resources.unified_import_loading
 import simpmusic.composeapp.generated.resources.unified_import_matching
-import simpmusic.composeapp.generated.resources.unified_import_merge_selected
 import simpmusic.composeapp.generated.resources.unified_import_refresh
-import simpmusic.composeapp.generated.resources.unified_import_spotify_login_desc
 import simpmusic.composeapp.generated.resources.unified_import_start
 import simpmusic.composeapp.generated.resources.unified_import_success_summary
 import simpmusic.composeapp.generated.resources.unified_import_tab_link
-import simpmusic.composeapp.generated.resources.unified_import_tab_spotify
 import simpmusic.composeapp.generated.resources.unified_import_title
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UnifiedImportSheet(
     onDismiss: () -> Unit,
-    onOpenSpotifyLogin: () -> Unit,
+    onOpenYouTubeLogin: () -> Unit,
     viewModel: UnifiedImportViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val localPlaylists by viewModel.localPlaylists.collectAsStateWithLifecycle()
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = My Spotify, 1 = Link (YT / Spotify)
+    val uriHandler = LocalUriHandler.current
+    var selectedTab by remember { mutableIntStateOf(0) } // 0 = TuneMyMusic (99% ISRC), 1 = Link (YT / Spotify)
     var linkInput by remember { mutableStateOf("") }
 
     ModalBottomSheet(
@@ -126,12 +131,11 @@ fun UnifiedImportSheet(
 
                 when (val status = uiState.status) {
                     UnifiedImportStatus.Idle -> {
-                        // Mode tabs: My Spotify (login) vs Paste Link (YouTube / Spotify)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(
                                 selected = selectedTab == 0,
                                 onClick = { selectedTab = 0 },
-                                label = { Text(stringResource(Res.string.unified_import_tab_spotify)) },
+                                label = { Text(stringResource(Res.string.tunemymusic_tab)) },
                             )
                             FilterChip(
                                 selected = selectedTab == 1,
@@ -140,7 +144,7 @@ fun UnifiedImportSheet(
                             )
                         }
 
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(10.dp))
 
                         // Destination picker: Create New OR Merge into Existing NURSOUND playlist
                         Text(
@@ -178,168 +182,167 @@ fun UnifiedImportSheet(
                         Spacer(Modifier.height(12.dp))
 
                         if (selectedTab == 0) {
-                            if (!uiState.isSpotifyLoggedIn) {
-                                Column(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(MaterialTheme.colorScheme.surfaceContainer)
-                                            .padding(16.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
+                            // Step 1: Launch TuneMyMusic pre-configured for Spotify -> YouTube Music (99% ISRC accuracy)
+                            Column(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                                        .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.tunemymusic_step1),
+                                    style = typo().bodyMedium,
+                                )
+                                Text(
+                                    text = stringResource(Res.string.tunemymusic_step2),
+                                    style = typo().bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Button(
+                                    onClick = {
+                                        uriHandler.openUri(SpotifyPlaylistImporter.TUNEMYMUSIC_SPOTIFY_TO_YTM_URL)
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Text(
-                                        text = stringResource(Res.string.unified_import_spotify_login_desc),
-                                        style = typo().bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Spacer(Modifier.height(12.dp))
-                                    Button(
+                                    Text(stringResource(Res.string.tunemymusic_open_button))
+                                }
+                            }
+
+                            Spacer(Modifier.height(12.dp))
+
+                            // Step 2: Pull transferred playlists straight from YouTube Music account (or open YT login)
+                            if (!uiState.isYouTubeLoggedIn) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    OutlinedButton(
                                         onClick = {
                                             onDismiss()
-                                            onOpenSpotifyLogin()
+                                            onOpenYouTubeLogin()
                                         },
+                                        modifier = Modifier.weight(1f),
                                     ) {
-                                        Text(stringResource(Res.string.log_in_to_spotify))
+                                        Text(stringResource(Res.string.tunemymusic_login_yt))
                                     }
-                                }
-                            } else if (uiState.isLoadingSpotifyLibrary) {
-                                Box(
-                                    modifier = Modifier.fillMaxWidth().height(120.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    CircularProgressIndicator()
-                                }
-                            } else if (uiState.spotifyLibraryError != null) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    Text(
-                                        text = uiState.spotifyLibraryError.orEmpty(),
-                                        color = MaterialTheme.colorScheme.error,
-                                        style = typo().bodySmall,
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedButton(onClick = { viewModel.refreshSpotifyLibrary() }) {
-                                            Text(stringResource(Res.string.unified_import_refresh))
-                                        }
-                                        Button(
-                                            onClick = {
-                                                onDismiss()
-                                                onOpenSpotifyLogin()
-                                            },
-                                        ) {
-                                            Text(stringResource(Res.string.log_in_to_spotify))
-                                        }
+                                    TextButton(onClick = { selectedTab = 1 }) {
+                                        Text(stringResource(Res.string.unified_import_tab_link))
                                     }
                                 }
                             } else {
-                                if (uiState.selectedSpotifyIds.size > 1 && uiState.targetLocalPlaylistId == null) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        Text(
-                                            text = stringResource(Res.string.unified_import_merge_selected),
-                                            style = typo().bodyMedium,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        Switch(
-                                            checked = uiState.mergeSelectedIntoOne,
-                                            onCheckedChange = viewModel::setMergeSelectedIntoOne,
-                                        )
-                                    }
-                                }
-
-                                LazyColumn(
-                                    modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    items(uiState.spotifyPlaylists, key = { it.id }) { pl ->
-                                        val checked = pl.id in uiState.selectedSpotifyIds
-                                        Row(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(
-                                                        if (checked) {
-                                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                                                        } else {
-                                                            MaterialTheme.colorScheme.surfaceContainer
-                                                        },
-                                                    ).clickable { viewModel.toggleSpotifySelection(pl.id) }
-                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Box(
-                                                modifier =
-                                                    Modifier
-                                                        .size(42.dp)
-                                                        .clip(RoundedCornerShape(8.dp))
-                                                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                if (!pl.thumbnailUrl.isNullOrBlank()) {
-                                                    AsyncImage(
-                                                        model = pl.thumbnailUrl,
-                                                        contentDescription = pl.title,
-                                                        contentScale = ContentScale.Crop,
-                                                        modifier = Modifier.size(42.dp),
-                                                    )
-                                                } else {
-                                                    Icon(
-                                                        imageVector = SimpIcons.MusicNote,
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                    )
-                                                }
-                                            }
-                                            Spacer(Modifier.width(10.dp))
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = pl.title,
-                                                    style = typo().bodyMedium,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                                Text(
-                                                    text = "${pl.owner} · ${pl.trackCount}",
-                                                    style = typo().bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 1,
-                                                )
-                                            }
-                                            Checkbox(
-                                                checked = checked,
-                                                onCheckedChange = { viewModel.toggleSpotifySelection(pl.id) },
-                                            )
-                                        }
-                                    }
-                                }
-
-                                Spacer(Modifier.height(12.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    TextButton(onClick = { viewModel.refreshSpotifyLibrary() }) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = SimpIcons.CheckCircle,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Text(
+                                            text = stringResource(Res.string.tunemymusic_yt_connected),
+                                            style = typo().labelLarge,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                    TextButton(onClick = { viewModel.refreshYouTubePlaylists() }) {
                                         Text(stringResource(Res.string.unified_import_refresh))
                                     }
-                                    Button(
-                                        enabled = uiState.selectedSpotifyIds.isNotEmpty(),
-                                        onClick = { viewModel.importSelectedSpotifyPlaylists() },
+                                }
+
+                                if (uiState.isLoadingYouTubeLibrary) {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth().height(84.dp),
+                                        contentAlignment = Alignment.Center,
                                     ) {
-                                        Text(stringResource(Res.string.unified_import_start))
+                                        CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                                    }
+                                } else if (uiState.youTubePlaylists.isNotEmpty()) {
+                                    Text(
+                                        text = stringResource(Res.string.tunemymusic_yt_playlists_hint),
+                                        style = typo().bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                    LazyColumn(
+                                        modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        items(uiState.youTubePlaylists, key = { it.browseId }) { pl ->
+                                            val thumbUrl = pl.thumbnails.lastOrNull()?.url
+                                            Row(
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                                                        .clickable {
+                                                            viewModel.importYouTubePlaylistById(pl.browseId, pl.title)
+                                                        }.padding(horizontal = 10.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Box(
+                                                    modifier =
+                                                        Modifier
+                                                            .size(40.dp)
+                                                            .clip(RoundedCornerShape(8.dp))
+                                                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    if (!thumbUrl.isNullOrBlank()) {
+                                                        AsyncImage(
+                                                            model = thumbUrl,
+                                                            contentDescription = pl.title,
+                                                            contentScale = ContentScale.Crop,
+                                                            modifier = Modifier.size(40.dp),
+                                                        )
+                                                    } else {
+                                                        Icon(
+                                                            imageVector = SimpIcons.MusicNote,
+                                                            contentDescription = null,
+                                                            tint = MaterialTheme.colorScheme.primary,
+                                                        )
+                                                    }
+                                                }
+                                                Spacer(Modifier.width(10.dp))
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = pl.title,
+                                                        style = typo().bodyMedium,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                    if (pl.author.isNotBlank()) {
+                                                        Text(
+                                                            text = pl.author,
+                                                            style = typo().bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                    }
+                                                }
+                                                Text(
+                                                    text = stringResource(Res.string.unified_import_start),
+                                                    style = typo().labelMedium,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
                         } else {
-                            // Link mode: supports Spotify playlist/album AND YouTube/YT Music playlist links!
+                            // Link mode: instant for YouTube playlists + fast 429-free parallel matching for public Spotify links!
                             OutlinedTextField(
                                 value = linkInput,
                                 onValueChange = { linkInput = it },

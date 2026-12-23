@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.importdata.LinkImportSong
+import com.maxrave.domain.data.model.searchResult.playlists.PlaylistsResult
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.ImportProgress
 import com.maxrave.domain.repository.ImportRepository
@@ -13,19 +14,18 @@ import com.maxrave.domain.repository.SearchRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.toTrack
-import com.maxrave.simpmusic.utils.FetchedSpotifyPlaylist
-import com.maxrave.simpmusic.utils.SpotifyLinkType
 import com.maxrave.simpmusic.utils.SpotifyPlaylistImporter
-import com.maxrave.simpmusic.utils.SpotifyRemotePlaylist
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -65,14 +65,10 @@ sealed interface UnifiedImportStatus {
 }
 
 data class UnifiedImportUiState(
-    val isSpotifyLoggedIn: Boolean = false,
-    val isLoadingSpotifyLibrary: Boolean = false,
-    val spotifyPlaylists: List<SpotifyRemotePlaylist> = emptyList(),
-    val spotifyLibraryError: String? = null,
-    val selectedSpotifyIds: Set<String> = emptySet(),
-    val targetLocalPlaylistId: Long? = null, // null = create new local playlist(s)
-    val mergeSelectedIntoOne: Boolean = false,
-    val customPlaylistName: String = "",
+    val isYouTubeLoggedIn: Boolean = false,
+    val isLoadingYouTubeLibrary: Boolean = false,
+    val youTubePlaylists: List<PlaylistsResult> = emptyList(),
+    val targetLocalPlaylistId: Long? = null, // null = create new local playlist
     val status: UnifiedImportStatus = UnifiedImportStatus.Idle,
 )
 
@@ -96,73 +92,34 @@ class UnifiedImportViewModel(
 
     init {
         viewModelScope.launch {
-            dataStoreManager.spdc.map { it.isNotBlank() }.collect { loggedIn ->
-                val wasLoggedIn = _uiState.value.isSpotifyLoggedIn
-                _uiState.update { it.copy(isSpotifyLoggedIn = loggedIn) }
-                if (loggedIn && (!wasLoggedIn || _uiState.value.spotifyPlaylists.isEmpty())) {
-                    refreshSpotifyLibrary()
+            dataStoreManager.loggedIn.map { it == DataStoreManager.TRUE }.collect { loggedIn ->
+                val wasLoggedIn = _uiState.value.isYouTubeLoggedIn
+                _uiState.update { it.copy(isYouTubeLoggedIn = loggedIn) }
+                if (loggedIn && (!wasLoggedIn || _uiState.value.youTubePlaylists.isEmpty())) {
+                    refreshYouTubePlaylists()
                 }
             }
         }
     }
 
-    fun refreshSpotifyLibrary() {
+    fun refreshYouTubePlaylists() {
         viewModelScope.launch {
-            val spdc = dataStoreManager.spdc.first()
-            if (spdc.isBlank()) {
-                _uiState.update {
-                    it.copy(
-                        isSpotifyLoggedIn = false,
-                        isLoadingSpotifyLibrary = false,
-                        spotifyPlaylists = emptyList(),
-                    )
+            _uiState.update { it.copy(isLoadingYouTubeLibrary = true) }
+            val result =
+                withContext(Dispatchers.IO) {
+                    runCatching { playlistRepository.getLibraryPlaylist().lastOrNull().orEmpty() }.getOrDefault(emptyList())
                 }
-                return@launch
+            _uiState.update {
+                it.copy(
+                    isLoadingYouTubeLibrary = false,
+                    youTubePlaylists = result.filter { pl -> pl.browseId.isNotBlank() },
+                )
             }
-            _uiState.update { it.copy(isLoadingSpotifyLibrary = true, spotifyLibraryError = null) }
-            val result = withContext(Dispatchers.IO) { spotifyImporter.fetchUserSpotifyLibrary(spdc) }
-            result
-                .onSuccess { list ->
-                    _uiState.update {
-                        it.copy(
-                            isLoadingSpotifyLibrary = false,
-                            spotifyPlaylists = list,
-                            spotifyLibraryError = null,
-                        )
-                    }
-                }.onFailure { err ->
-                    _uiState.update {
-                        it.copy(
-                            isLoadingSpotifyLibrary = false,
-                            spotifyLibraryError = err.message ?: "Failed to load Spotify library",
-                        )
-                    }
-                }
-        }
-    }
-
-    fun toggleSpotifySelection(id: String) {
-        _uiState.update { state ->
-            val next =
-                if (id in state.selectedSpotifyIds) {
-                    state.selectedSpotifyIds - id
-                } else {
-                    state.selectedSpotifyIds + id
-                }
-            state.copy(selectedSpotifyIds = next)
         }
     }
 
     fun setTargetLocalPlaylist(playlistId: Long?) {
         _uiState.update { it.copy(targetLocalPlaylistId = playlistId) }
-    }
-
-    fun setMergeSelectedIntoOne(merge: Boolean) {
-        _uiState.update { it.copy(mergeSelectedIntoOne = merge) }
-    }
-
-    fun setCustomPlaylistName(name: String) {
-        _uiState.update { it.copy(customPlaylistName = name) }
     }
 
     fun resetStatus() {
@@ -171,62 +128,46 @@ class UnifiedImportViewModel(
         _uiState.update { it.copy(status = UnifiedImportStatus.Idle) }
     }
 
-    fun importSelectedSpotifyPlaylists() {
-        val state = _uiState.value
-        val selected = state.spotifyPlaylists.filter { it.id in state.selectedSpotifyIds }
-        if (selected.isEmpty()) return
+    /**
+     * Imports a playlist transferred into YouTube Music (e.g. via TuneMyMusic) directly into NURSOUND
+     * — either as a new local playlist or merged into an existing NURSOUND playlist without duplicates.
+     */
+    fun importYouTubePlaylistById(
+        browseOrPlaylistId: String,
+        fallbackTitle: String? = null,
+    ) {
+        val cleanId = browseOrPlaylistId.removePrefix("VL").trim()
+        if (cleanId.isBlank()) return
 
         activeJob?.cancel()
         activeJob =
             viewModelScope.launch {
                 _uiState.update { it.copy(status = UnifiedImportStatus.LoadingSource) }
-                val spdc = dataStoreManager.spdc.first()
-                val fetched = mutableListOf<FetchedSpotifyPlaylist>()
-                for (pl in selected) {
-                    val res =
-                        withContext(Dispatchers.IO) {
-                            spotifyImporter.fetchSpotifyPlaylist(
-                                playlistId = pl.id,
-                                rawSpdc = spdc,
-                                fallbackTitle = pl.title,
-                                fallbackThumbnail = pl.thumbnailUrl,
-                            )
-                        }
-                    res.onSuccess {
-                        if (it.tracks.isNotEmpty()) fetched += it
-                    }
-                }
-                if (fetched.isEmpty()) {
+                val targetId = _uiState.value.targetLocalPlaylistId
+                val ytResult = playlistRepository.getPlaylistData(cleanId, "views").lastOrNull()
+                val browse = (ytResult as? Resource.Success)?.data?.first
+                if (browse == null || browse.tracks.isEmpty()) {
                     _uiState.update {
-                        it.copy(status = UnifiedImportStatus.Error("Could not read tracks from selected Spotify playlists"))
+                        it.copy(
+                            status =
+                                UnifiedImportStatus.Error(
+                                    (ytResult as? Resource.Error)?.message ?: "Could not load YouTube playlist",
+                                ),
+                        )
                     }
                     return@launch
                 }
 
-                val targetId = state.targetLocalPlaylistId
                 if (targetId != null) {
-                    mergeSpotifyTracksIntoLocalPlaylist(
-                        targetPlaylistId = targetId,
-                        songs = fetched.flatMap { it.tracks }.distinctBy { it.key },
-                    )
+                    mergeYouTubeTracksIntoLocalPlaylist(targetId, browse.tracks)
                 } else {
-                    val playlistsToCreate =
-                        if (state.mergeSelectedIntoOne && fetched.size > 1) {
-                            val mergedTitle =
-                                state.customPlaylistName.trim().ifBlank {
-                                    fetched.joinToString(" + ") { it.title }.take(60)
-                                }
-                            listOf(
-                                FetchedSpotifyPlaylist(
-                                    title = mergedTitle,
-                                    thumbnailUrl = fetched.first().thumbnailUrl,
-                                    tracks = fetched.flatMap { it.tracks }.distinctBy { it.key },
-                                ),
-                            )
-                        } else {
-                            fetched
-                        }
-                    runCoreLinkImport(SpotifyPlaylistImporter.buildLinkImportJson(playlistsToCreate))
+                    val json =
+                        SpotifyPlaylistImporter.buildYouTubeImportJson(
+                            title = browse.title.ifBlank { fallbackTitle ?: "YouTube Playlist" },
+                            thumbnail = browse.thumbnails.lastOrNull()?.url,
+                            tracks = browse.tracks,
+                        )
+                    runCoreLinkImport(json)
                 }
             }
     }
@@ -241,19 +182,13 @@ class UnifiedImportViewModel(
                 _uiState.update { it.copy(status = UnifiedImportStatus.LoadingSource) }
                 val targetId = _uiState.value.targetLocalPlaylistId
 
-                // 1. Check Spotify URL (playlist or album)
+                // 1. Public Spotify playlist/album URL (uses embed parser directly — zero 429!)
                 val spotifyTarget = SpotifyPlaylistImporter.parseSpotifyUrl(url)
                 if (spotifyTarget != null) {
-                    val spdc = dataStoreManager.spdc.first()
-                    val fetchedRes =
-                        withContext(Dispatchers.IO) {
-                            when (spotifyTarget.type) {
-                                SpotifyLinkType.PLAYLIST -> spotifyImporter.fetchSpotifyPlaylist(spotifyTarget.id, spdc)
-                                SpotifyLinkType.ALBUM -> spotifyImporter.fetchSpotifyAlbum(spotifyTarget.id, spdc)
-                            }
-                        }
                     val fetched =
-                        fetchedRes.getOrElse { err ->
+                        withContext(Dispatchers.IO) {
+                            spotifyImporter.fetchPublicSpotifyTarget(spotifyTarget)
+                        }.getOrElse { err ->
                             _uiState.update {
                                 it.copy(status = UnifiedImportStatus.Error(err.message ?: "Spotify link failed"))
                             }
@@ -264,49 +199,22 @@ class UnifiedImportViewModel(
                         return@launch
                     }
                     if (targetId != null) {
-                        mergeSpotifyTracksIntoLocalPlaylist(targetId, fetched.tracks.distinctBy { it.key })
+                        mergeSpotifyTracksIntoLocalPlaylistParallel(targetId, fetched.tracks.distinctBy { it.key })
                     } else {
                         runCoreLinkImport(SpotifyPlaylistImporter.buildLinkImportJson(listOf(fetched)))
                     }
                     return@launch
                 }
 
-                // 2. Check YouTube / YouTube Music playlist URL
+                // 2. YouTube / YouTube Music playlist URL (instant import, zero matching delay!)
                 val ytPlaylistId = SpotifyPlaylistImporter.extractYouTubePlaylistId(url)
                 if (ytPlaylistId != null) {
-                    val ytResult =
-                        playlistRepository
-                            .getPlaylistData(ytPlaylistId, "views")
-                            .lastOrNull()
-                    val browse = (ytResult as? Resource.Success)?.data?.first
-                    if (browse == null || browse.tracks.isEmpty()) {
-                        _uiState.update {
-                            it.copy(
-                                status =
-                                    UnifiedImportStatus.Error(
-                                        (ytResult as? Resource.Error)?.message ?: "Could not load YouTube playlist",
-                                    ),
-                            )
-                        }
-                        return@launch
-                    }
-
-                    if (targetId != null) {
-                        mergeYouTubeTracksIntoLocalPlaylist(targetId, browse.tracks)
-                    } else {
-                        val json =
-                            SpotifyPlaylistImporter.buildYouTubeImportJson(
-                                title = browse.title.ifBlank { "YouTube Playlist" },
-                                thumbnail = browse.thumbnails.lastOrNull()?.url,
-                                tracks = browse.tracks,
-                            )
-                        runCoreLinkImport(json)
-                    }
+                    importYouTubePlaylistById(ytPlaylistId)
                     return@launch
                 }
 
                 _uiState.update {
-                    it.copy(status = UnifiedImportStatus.Error("Unsupported URL. Paste a Spotify or YouTube playlist link."))
+                    it.copy(status = UnifiedImportStatus.Error("Unsupported URL. Paste a YouTube or Spotify playlist link."))
                 }
             }
     }
@@ -372,7 +280,7 @@ class UnifiedImportViewModel(
         }
     }
 
-    private suspend fun mergeSpotifyTracksIntoLocalPlaylist(
+    private suspend fun mergeSpotifyTracksIntoLocalPlaylistParallel(
         targetPlaylistId: Long,
         songs: List<LinkImportSong>,
     ) {
@@ -381,40 +289,62 @@ class UnifiedImportViewModel(
                 localPlaylistRepository.getFullPlaylistTracks(targetPlaylistId).map { it.videoId }.toMutableSet()
             }
         val addedMsg = getString(Res.string.added_to_playlist)
+        val total = songs.size
+        val matchedTracks = mutableListOf<Track>()
+        var processed = 0
+        var notFound = 0
+
+        _uiState.update { it.copy(status = UnifiedImportStatus.Matching(0, total)) }
+
+        // Parallel search in batches of 6 (~6x faster than sequential)
+        songs.chunked(6).forEach { batch ->
+            val batchMatches =
+                withContext(Dispatchers.IO) {
+                    coroutineScope {
+                        batch
+                            .map { song ->
+                                async {
+                                    val query =
+                                        listOfNotNull(
+                                            SpotifyPlaylistImporter.cleanTitleForSearch(song.title),
+                                            song.artistName?.firstOrNull(),
+                                        ).joinToString(" ")
+                                    val searchResult = searchRepository.getSearchDataSong(query).lastOrNull()
+                                    val candidates = (searchResult as? Resource.Success)?.data.orEmpty()
+                                    val best =
+                                        candidates.firstOrNull { candidate ->
+                                            song.durationSeconds <= 0 ||
+                                                abs((candidate.durationSeconds ?: 0) - song.durationSeconds) <= 6
+                                        } ?: candidates.firstOrNull()
+                                    best?.toTrack()
+                                }
+                            }.awaitAll()
+                    }
+                }
+            batchMatches.forEach { track ->
+                if (track != null) matchedTracks += track else notFound++
+            }
+            processed += batch.size
+            _uiState.update { it.copy(status = UnifiedImportStatus.Matching(processed, total)) }
+        }
+
         var added = 0
         var skipped = 0
-        var notFound = 0
-        val total = songs.size
-
-        songs.forEachIndexed { idx, song ->
-            _uiState.update { it.copy(status = UnifiedImportStatus.Matching(idx + 1, total)) }
-            val query = listOfNotNull(song.title, song.artistName?.firstOrNull()).joinToString(" ")
-            val searchResult = searchRepository.getSearchDataSong(query).lastOrNull()
-            val candidates = (searchResult as? Resource.Success)?.data.orEmpty()
-            val best =
-                candidates.firstOrNull { candidate ->
-                    song.durationSeconds <= 0 ||
-                        abs((candidate.durationSeconds ?: 0) - song.durationSeconds) <= 8
-                } ?: candidates.firstOrNull()
-
-            if (best == null) {
-                notFound++
+        matchedTracks.forEachIndexed { idx, track ->
+            _uiState.update { it.copy(status = UnifiedImportStatus.Importing(idx + 1, matchedTracks.size)) }
+            if (track.videoId.isBlank() || track.videoId in existingIds) {
+                skipped++
             } else {
-                val track = best.toTrack()
-                if (track.videoId in existingIds) {
-                    skipped++
-                } else {
-                    existingIds += track.videoId
-                    localPlaylistRepository
-                        .addTrackToLocalPlaylist(
-                            id = targetPlaylistId,
-                            song = track.toSongEntity(),
-                            successMessage = addedMsg,
-                            updatedYtMessage = addedMsg,
-                            errorMessage = "Error",
-                        ).lastOrNull()
-                    added++
-                }
+                existingIds += track.videoId
+                localPlaylistRepository
+                    .addTrackToLocalPlaylist(
+                        id = targetPlaylistId,
+                        song = track.toSongEntity(),
+                        successMessage = addedMsg,
+                        updatedYtMessage = addedMsg,
+                        errorMessage = "Error",
+                    ).lastOrNull()
+                added++
             }
         }
 

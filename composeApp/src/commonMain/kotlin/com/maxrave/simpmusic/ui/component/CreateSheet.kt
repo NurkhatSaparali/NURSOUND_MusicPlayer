@@ -188,8 +188,8 @@ fun CreateActions(
     if (showUnifiedImport) {
         UnifiedImportSheet(
             onDismiss = { showUnifiedImport = false },
-            onOpenSpotifyLogin = {
-                navController.navigate(com.maxrave.simpmusic.ui.navigation.destination.login.SpotifyLoginDestination)
+            onOpenYouTubeLogin = {
+                navController.navigate(com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination)
             },
         )
     }

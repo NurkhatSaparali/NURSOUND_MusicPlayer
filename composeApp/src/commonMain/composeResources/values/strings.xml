@@ -1421,4 +1421,11 @@
     <string name="unified_import_success_summary">Added: %1$d · Duplicates skipped: %2$d · Not found: %3$d</string>
     <string name="nursound_github_updates">NURSOUND Updates</string>
     <string name="nursound_github_updates_subtitle">github.com/NurkhatSaparali/NURSOUND_MusicPlayer</string>
+    <string name="tunemymusic_tab">TuneMyMusic (99%)</string>
+    <string name="tunemymusic_step1">1. Transfer your Spotify playlist to YouTube Music via TuneMyMusic (free up to 500 songs, exact ISRC matching).</string>
+    <string name="tunemymusic_step2">2. Then return here — tap Refresh below (or paste the YouTube playlist link) to save or merge it into NURSOUND instantly.</string>
+    <string name="tunemymusic_open_button">Open TuneMyMusic (Spotify → YT Music)</string>
+    <string name="tunemymusic_login_yt">Sign in to YouTube Music</string>
+    <string name="tunemymusic_yt_connected">YouTube Music connected</string>
+    <string name="tunemymusic_yt_playlists_hint">Tap any YouTube Music playlist to import or merge:</string>
 </resources>

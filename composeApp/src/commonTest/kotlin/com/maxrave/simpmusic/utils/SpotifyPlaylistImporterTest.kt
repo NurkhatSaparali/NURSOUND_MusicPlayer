@@ -46,14 +46,14 @@ class SpotifyPlaylistImporterTest {
     }
 
     @Test
-    fun extractsSpdcFromCookieHeaderOrRawToken() {
-        assertEquals("AQD_token_123", SpotifyPlaylistImporter.extractSpdcValue("sp_dc=AQD_token_123; path=/"))
-        assertEquals("AQD_token_456", SpotifyPlaylistImporter.extractSpdcValue("AQD_token_456"))
-        assertNull(SpotifyPlaylistImporter.extractSpdcValue("   "))
+    fun cleansNoisyTrackTitlesAndNonBreakingSpaces() {
+        assertEquals("Starboy", SpotifyPlaylistImporter.cleanTitleForSearch("Starboy (feat. Daft Punk)"))
+        assertEquals("Bohemian Rhapsody", SpotifyPlaylistImporter.cleanTitleForSearch("Bohemian Rhapsody - Remastered 2011"))
+        assertEquals("Blinding Lights", SpotifyPlaylistImporter.cleanTitleForSearch("Blinding\u00A0Lights"))
     }
 
     @Test
-    fun parsesSpotifyEmbedNextDataHtml() {
+    fun parsesSpotifyEmbedNextDataHtmlWithNbsp() {
         val sampleHtml = """
             <html><body>
             <script id="__NEXT_DATA__" type="application/json">
@@ -63,11 +63,11 @@ class SpotifyPlaylistImporterTest {
                   "state": {
                     "data": {
                       "entity": {
-                        "name": "My Mix",
+                        "name": "My\u00A0Mix",
                         "coverArt": { "sources": [{ "url": "https://img.example/cover.jpg" }] },
                         "trackList": [
-                          { "uri": "spotify:track:1", "title": "Blinding Lights", "subtitle": "The Weeknd", "duration": 200040, "isExplicit": false },
-                          { "uri": "spotify:track:2", "title": "Starboy", "subtitle": "The Weeknd, Daft Punk", "duration": 230453, "isExplicit": true }
+                          { "uri": "spotify:track:1", "title": "Blinding Lights - Radio Edit", "subtitle": "The Weeknd", "duration": 200040, "isExplicit": false },
+                          { "uri": "spotify:track:2", "title": "Starboy (feat. Daft Punk)", "subtitle": "The Weeknd,\u00A0Daft Punk", "duration": 230453, "isExplicit": true }
                         ]
                       }
                     }
@@ -87,6 +87,7 @@ class SpotifyPlaylistImporterTest {
         assertEquals("Blinding Lights", parsed.tracks[0].title)
         assertEquals(listOf("The Weeknd"), parsed.tracks[0].artistName)
         assertEquals(200, parsed.tracks[0].durationSeconds)
+        assertEquals("Starboy", parsed.tracks[1].title)
         assertEquals(listOf("The Weeknd", "Daft Punk"), parsed.tracks[1].artistName)
         assertTrue(parsed.tracks[1].isExplicit)
     }

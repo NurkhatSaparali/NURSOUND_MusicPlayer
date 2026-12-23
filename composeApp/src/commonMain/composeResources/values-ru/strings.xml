@@ -1230,4 +1230,11 @@
     <string name="unified_import_success_summary">Добавлено: %1$d · Пропущено дублей: %2$d · Не найдено: %3$d</string>
     <string name="nursound_github_updates">Обновления NURSOUND</string>
     <string name="nursound_github_updates_subtitle">github.com/NurkhatSaparali/NURSOUND_MusicPlayer</string>
+    <string name="tunemymusic_tab">TuneMyMusic (99%)</string>
+    <string name="tunemymusic_step1">1. Перенесите плейлист из Spotify в YouTube Music через TuneMyMusic (бесплатно до 500 треков, точный подбор по ISRC без ошибок 429).</string>
+    <string name="tunemymusic_step2">2. Вернитесь сюда — нажмите «Обновить» ниже (или вставьте ссылку на YT-плейлист), чтобы мгновенно сохранить или объединить треки в NURSOUND.</string>
+    <string name="tunemymusic_open_button">Открыть TuneMyMusic (Spotify → YT Music)</string>
+    <string name="tunemymusic_login_yt">Войти в YouTube Music</string>
+    <string name="tunemymusic_yt_connected">YouTube Music подключён</string>
+    <string name="tunemymusic_yt_playlists_hint">Нажмите на плейлист YouTube Music, чтобы импортировать или объединить:</string>
 </resources>
