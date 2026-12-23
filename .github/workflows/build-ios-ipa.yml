@@ -17,7 +17,7 @@ permissions:
 jobs:
   build-ios-ipa:
     name: Build & Verify NURSOUND IPA + iOS Simulator
-    runs-on: xcode-27
+    runs-on: macos-latest
     timeout-minutes: 120
     steps:
       - name: Checkout repository with core submodule
