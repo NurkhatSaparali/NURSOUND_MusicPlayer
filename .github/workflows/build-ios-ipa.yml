@@ -6,7 +6,7 @@ on:
       release_tag:
         description: 'GitHub Release tag to attach the IPA to'
         required: false
-        default: 'nursound-v2.9.0'
+        default: 'nursound-v2.9.1'
   push:
     tags:
       - 'v*'
@@ -17,7 +17,7 @@ permissions:
 jobs:
   build-ios-ipa:
     name: Build NURSOUND Unsigned IPA (iOS)
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 120
     steps:
       - name: Checkout repository with core submodule

@@ -54,6 +54,7 @@ import com.maxrave.simpmusic.ui.icon.PlaylistAdd
 import com.maxrave.simpmusic.ui.icon.Sensors
 import com.maxrave.simpmusic.ui.icon.Settings
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.icon.Sync
 import com.maxrave.simpmusic.ui.navigation.destination.home.ListenTogetherDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.RadioBuilderDestination
 import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
@@ -75,6 +76,8 @@ import simpmusic.composeapp.generated.resources.playlist_name
 import simpmusic.composeapp.generated.resources.playlist_name_cannot_be_empty
 import simpmusic.composeapp.generated.resources.radio
 import simpmusic.composeapp.generated.resources.settings
+import simpmusic.composeapp.generated.resources.unified_import_menu_subtitle
+import simpmusic.composeapp.generated.resources.unified_import_title
 
 /**
  * The top-bar "+" (Spotify's Create): a local playlist, a radio built from picked artists, or a
@@ -95,6 +98,7 @@ fun CreateActions(
     val room by koinInject<ListenTogetherRepository>().room.collectAsStateWithLifecycle()
     var showCreate by remember { mutableStateOf(false) }
     var showPlaylistName by remember { mutableStateOf(false) }
+    var showUnifiedImport by remember { mutableStateOf(false) }
     val tint = MaterialTheme.colorScheme.onBackground
 
     val createButton: @Composable () -> Unit = {
@@ -161,6 +165,10 @@ fun CreateActions(
                 showCreate = false
                 showPlaylistName = true
             },
+            onUnifiedImport = {
+                showCreate = false
+                showUnifiedImport = true
+            },
             onRadio = {
                 showCreate = false
                 navController.navigate(RadioBuilderDestination)
@@ -177,6 +185,14 @@ fun CreateActions(
             onCreate = sharedViewModel::createLocalPlaylist,
         )
     }
+    if (showUnifiedImport) {
+        UnifiedImportSheet(
+            onDismiss = { showUnifiedImport = false },
+            onOpenSpotifyLogin = {
+                navController.navigate(com.maxrave.simpmusic.ui.navigation.destination.login.SpotifyLoginDestination)
+            },
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -185,6 +201,7 @@ private fun CreateSheet(
     liveRoom: Boolean,
     onDismiss: () -> Unit,
     onPlaylist: () -> Unit,
+    onUnifiedImport: () -> Unit,
     onRadio: () -> Unit,
     onListenTogether: () -> Unit,
 ) {
@@ -212,6 +229,12 @@ private fun CreateSheet(
                     title = stringResource(Res.string.local_playlist),
                     subtitle = stringResource(Res.string.create_playlist_description),
                     onClick = onPlaylist,
+                )
+                CreateRow(
+                    icon = SimpIcons.Sync,
+                    title = stringResource(Res.string.unified_import_title),
+                    subtitle = stringResource(Res.string.unified_import_menu_subtitle),
+                    onClick = onUnifiedImport,
                 )
                 CreateRow(
                     icon = SimpIcons.Sensors,

@@ -121,6 +121,21 @@ val viewModelModule =
                 get(),
             )
         }
+        single {
+            com.maxrave.simpmusic.utils.SpotifyPlaylistImporter(
+                get(),
+            )
+        }
+        viewModel {
+            com.maxrave.simpmusic.viewModel.UnifiedImportViewModel(
+                get(),
+                get(),
+                get(),
+                get(),
+                get(),
+                get(),
+            )
+        }
         viewModel {
             AlbumViewModel(
                 get(),

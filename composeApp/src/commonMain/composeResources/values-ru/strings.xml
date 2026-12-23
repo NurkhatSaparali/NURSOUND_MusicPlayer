@@ -1211,4 +1211,21 @@
     <string name="app_icon_minimalism_dark">Тёмный Минимализм</string>
     <string name="app_icon_pixel">Пиксель</string>
     <string name="app_icon_close_warning">Изменение значка приложения закроет ваше приложение. Открыть его снова с нового значка. Вы уверены?</string>
+    <string name="unified_import_title">Импорт Spotify и YouTube</string>
+    <string name="unified_import_menu_subtitle">Добавить плейлисты из аккаунта Spotify или по ссылке YT / Spotify</string>
+    <string name="unified_import_combine_hint">Объединяйте треки из YouTube и Spotify в новые или общие плейлисты</string>
+    <string name="unified_import_tab_spotify">Мой Spotify</string>
+    <string name="unified_import_tab_link">По ссылке (YT / Spotify)</string>
+    <string name="unified_import_destination">Куда сохранить</string>
+    <string name="unified_import_create_new">Создать новый</string>
+    <string name="unified_import_spotify_login_desc">Войдите в Spotify, чтобы загрузить все ваши плейлисты (включая приватные и «Любимые треки») в один клик.</string>
+    <string name="unified_import_merge_selected">Объединить выбранные в один плейлист</string>
+    <string name="unified_import_link_hint">Вставьте ссылку на плейлист Spotify или YouTube</string>
+    <string name="unified_import_start">Импортировать</string>
+    <string name="unified_import_refresh">Обновить</string>
+    <string name="unified_import_loading">Загрузка списка треков…</string>
+    <string name="unified_import_matching">Поиск треков на YouTube Music: %1$d / %2$d</string>
+    <string name="unified_import_importing">Сохранение треков: %1$d / %2$d</string>
+    <string name="unified_import_done">Импорт завершён</string>
+    <string name="unified_import_success_summary">Добавлено: %1$d · Пропущено дублей: %2$d · Не найдено: %3$d</string>
 </resources>
