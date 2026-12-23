@@ -1228,4 +1228,6 @@
     <string name="unified_import_importing">Сохранение треков: %1$d / %2$d</string>
     <string name="unified_import_done">Импорт завершён</string>
     <string name="unified_import_success_summary">Добавлено: %1$d · Пропущено дублей: %2$d · Не найдено: %3$d</string>
+    <string name="nursound_github_updates">Обновления NURSOUND</string>
+    <string name="nursound_github_updates_subtitle">github.com/NurkhatSaparali/NURSOUND_MusicPlayer</string>
 </resources>

@@ -578,6 +578,8 @@ import simpmusic.composeapp.generated.resources.youtube_subtitle_language
 import simpmusic.composeapp.generated.resources.youtube_auto_captions
 import simpmusic.composeapp.generated.resources.youtube_auto_captions_description
 import simpmusic.composeapp.generated.resources.youtube_transcript_for_videos
+import simpmusic.composeapp.generated.resources.nursound_github_updates
+import simpmusic.composeapp.generated.resources.nursound_github_updates_subtitle
 import simpmusic.composeapp.generated.resources.youtube_transcript_for_videos_description
 import simpmusic.composeapp.generated.resources.youtube_subtitle_language_message
 import androidx.compose.foundation.rememberScrollState
@@ -3282,6 +3284,13 @@ fun SettingScreen(
                         subtitle = stringResource(Res.string.description_and_licenses),
                         onClick = {
                             showThirdPartyLibraries = true
+                        },
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.nursound_github_updates),
+                        subtitle = stringResource(Res.string.nursound_github_updates_subtitle),
+                        onClick = {
+                            uriHandler.openUri("https://github.com/NurkhatSaparali/NURSOUND_MusicPlayer/releases/latest")
                         },
                     )
                 }
