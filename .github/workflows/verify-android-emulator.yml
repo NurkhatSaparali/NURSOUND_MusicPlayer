@@ -1,0 +1,89 @@
+name: Verify Android APK on Real Emulator
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: 'Direct APK URL from README to test'
+        required: false
+        default: 'https://github.com/NurkhatSaparali/NURSOUND_MusicPlayer/raw/apk-releases/NURSOUND-v2.9.1-universal.apk'
+
+jobs:
+  verify-android-emulator:
+    name: Download, Install & Launch NURSOUND APK on Android Emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download published NURSOUND APK (exact README link)
+        run: |
+          set -euo pipefail
+          URL="${{ github.event.inputs.apk_url }}"
+          if [ -z "$URL" ]; then
+            URL="https://github.com/NurkhatSaparali/NURSOUND_MusicPlayer/raw/apk-releases/NURSOUND-v2.9.1-universal.apk"
+          fi
+          echo "Downloading: $URL"
+          curl -fSL -o nursound.apk "$URL"
+          ls -lh nursound.apk
+
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          "$BUILD_TOOLS/apksigner" verify --verbose nursound.apk
+          "$BUILD_TOOLS/aapt2" dump badging nursound.apk | grep -E "^(package:|sdkVersion:|targetSdkVersion:|application-label:|native-code:|locales:)"
+
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Boot Android Emulator (API 34 x86_64) and test NURSOUND install + launch
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            adb logcat -c
+            echo "=== Installing NURSOUND APK ==="
+            adb install -r -g nursound.apk
+            adb shell pm list packages | grep com.nursound.app
+
+            echo "=== Launching NURSOUND via launcher icon ==="
+            adb shell monkey -p com.nursound.app -c android.intent.category.LAUNCHER 1
+            sleep 15
+
+            echo "=== Checking running process & active window ==="
+            PID=$(adb shell pidof com.nursound.app | tr -d '\r\n')
+            echo "NURSOUND PID: $PID"
+            test -n "$PID"
+
+            adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
+
+            echo "=== Checking logcat for FATAL crashes ==="
+            adb logcat -d -t 500 > android-logcat.txt
+            if grep -E "FATAL EXCEPTION|AndroidRuntime: FATAL|Process: com\.nursound\.app" android-logcat.txt | grep -i "FATAL"; then
+              echo "FAIL: Fatal crash detected in logcat!" >&2
+              grep -A 25 "FATAL EXCEPTION" android-logcat.txt >&2 || true
+              exit 1
+            fi
+
+            echo "=== Verifying background MediaSessionService declaration ==="
+            adb shell dumpsys package com.nursound.app | grep -E "SimpleMediaService|AppIconLiquidGlass|FileProvider"
+
+            echo "=== Taking emulator screenshot ==="
+            adb exec-out screencap -p > android-emulator-screenshot.png
+            ls -lh android-emulator-screenshot.png
+            echo "PASS: NURSOUND installed, launched, and stayed running with ZERO fatal errors!"
+
+      - name: Upload Android Emulator screenshot and logcat
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-emulator-verification
+          path: |
+            android-emulator-screenshot.png
+            android-logcat.txt
+          if-no-files-found: ignore

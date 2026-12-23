@@ -1,4 +1,4 @@
-name: Build & Publish NURSOUND iOS IPA
+name: Build, Verify & Publish NURSOUND iOS IPA
 
 on:
   workflow_dispatch:
@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   build-ios-ipa:
-    name: Build NURSOUND Unsigned IPA (iOS)
+    name: Build & Verify NURSOUND IPA + iOS Simulator
     runs-on: xcode-27
     timeout-minutes: 120
     steps:
@@ -54,7 +54,7 @@ jobs:
           restore-keys: |
             konan-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.kotlin }}-${{ steps.versions.outputs.xcode }}-
 
-      - name: Build Kotlin iOS framework (Release)
+      - name: Build Kotlin iOS framework (Release arm64)
         run: >-
           python3 scripts/build-ios-framework.py :iosFramework:linkReleaseFrameworkIosArm64
           -PisFullBuild=false
@@ -76,7 +76,7 @@ jobs:
             AD_HOC_CODE_SIGNING_ALLOWED=YES \
             SKIP_KOTLIN_BUILD=YES
 
-      - name: Package & ad-hoc sign IPA
+      - name: Package, ad-hoc sign & verify IPA metadata
         id: ipa
         run: |
           set -euo pipefail
@@ -86,6 +86,15 @@ jobs:
           rm -rf build/ios/Payload && mkdir -p build/ios/Payload dist
           cp -R "$app" build/ios/Payload/
           signed="build/ios/Payload/$(basename "$app")"
+
+          # Verify NURSOUND Info.plist metadata inside the built .app bundle
+          DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$signed/Info.plist")
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$signed/Info.plist")
+          SHORT_VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$signed/Info.plist")
+          echo "Verified Info.plist -> DisplayName=$DISPLAY_NAME, BundleId=$BUNDLE_ID, Version=$SHORT_VER"
+          test "$DISPLAY_NAME" = "NURSOUND"
+          test "$BUNDLE_ID" = "com.nursound.app"
+
           printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
             '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
             '<plist version="1.0"><dict/></plist>' > build/ios/empty.entitlements
@@ -107,10 +116,11 @@ jobs:
           path: dist/${{ steps.ipa.outputs.name }}
           if-no-files-found: error
 
-      - name: Attach IPA to GitHub Release
+      - name: Attach IPA to GitHub Release & Verify SideStore/AltStore URL
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
           TAG="${{ github.event.inputs.release_tag }}"
           if [[ "${{ github.ref }}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF_NAME}"
@@ -125,3 +135,71 @@ jobs:
               --title "NURSOUND v${{ steps.versions.outputs.app }}" \
               --generate-notes
           fi
+
+          # Verify altstore-source.json downloadURL actually resolves HTTP 200!
+          IPA_URL=$(python3 -c 'import json; d=json.load(open("altstore-source.json")); print(d["apps"][0]["versions"][0]["downloadURL"])')
+          echo "Verifying SideStore/AltStore IPA downloadURL: $IPA_URL"
+          HTTP_CODE=$(curl -sIL -o /dev/null -w "%{http_code}" "$IPA_URL")
+          echo "SideStore/AltStore downloadURL HTTP status: $HTTP_CODE"
+          test "$HTTP_CODE" = "200"
+
+      - name: Build & Launch NURSOUND on real iOS Simulator (Smoke Test)
+        run: |
+          set -euo pipefail
+          python3 scripts/build-ios-framework.py :iosFramework:linkDebugFrameworkIosSimulatorArm64 \
+            -PisFullBuild=false \
+            "-Dorg.gradle.jvmargs=-Xmx4g -XX:+UseParallelGC" \
+            --max-workers=2
+
+          SIM_UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          for rt, devs in sorted(data.items(), reverse=True):
+              if "iOS" not in rt:
+                  continue
+              for d in devs:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      print(d["udid"])
+                      sys.exit(0)
+          sys.exit(1)
+          ')
+          echo "Selected iOS Simulator UDID: $SIM_UDID"
+
+          xcodebuild build \
+            -project iosApp/SimpMusic.xcodeproj \
+            -scheme SimpMusic \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "id=$SIM_UDID" \
+            -derivedDataPath build/ios-sim \
+            CODE_SIGNING_ALLOWED=NO \
+            SKIP_KOTLIN_BUILD=YES
+
+          SIM_APP=$(find build/ios-sim/Build/Products/Debug-iphonesimulator -maxdepth 1 -name '*.app' -type d | head -n 1)
+          echo "Built Simulator App: $SIM_APP"
+          xcrun simctl boot "$SIM_UDID" || true
+          xcrun simctl bootstatus "$SIM_UDID" -b
+          xcrun simctl install "$SIM_UDID" "$SIM_APP"
+          LAUNCH_OUT=$(xcrun simctl launch "$SIM_UDID" com.nursound.app)
+          echo "Launched: $LAUNCH_OUT"
+          APP_PID=$(echo "$LAUNCH_OUT" | awk '{print $2}')
+          sleep 12
+
+          # Check if app process is still alive (no startup crash!)
+          if ps -p "$APP_PID" >/dev/null 2>&1; then
+            echo "PASS: com.nursound.app (PID $APP_PID) is running cleanly on iOS Simulator after 12s!"
+          else
+            echo "FAIL: com.nursound.app crashed on iOS Simulator!" >&2
+            xcrun simctl diagnose -b --no-archive || true
+            exit 1
+          fi
+          mkdir -p dist
+          xcrun simctl io "$SIM_UDID" screenshot dist/ios-simulator-screenshot.png
+
+      - name: Upload iOS Simulator screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-screenshot
+          path: dist/ios-simulator-screenshot.png
+          if-no-files-found: ignore

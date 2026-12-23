@@ -460,7 +460,9 @@ class SpotifyPlaylistImporter(
                 playlists.map { pl ->
                     val keys =
                         pl.tracks.map { song ->
-                            allSongs.putIfAbsent(song.key, song)
+                            if (!allSongs.containsKey(song.key)) {
+                                allSongs[song.key] = song
+                            }
                             song.key
                         }
                     LinkImportPlaylist(
