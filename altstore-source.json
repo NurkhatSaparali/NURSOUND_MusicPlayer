@@ -1,27 +1,27 @@
 {
   "name": "NURSOUND",
-  "subtitle": "Free YouTube Music + Spotify Importer Player for iOS",
-  "description": "Free open-source YouTube Music player with built-in Spotify & YouTube playlist import, background playback, synced lyrics, and offline downloads.",
+  "subtitle": "Free YouTube Music Player for iOS (based on SimpMusic)",
+  "description": "Free open-source YouTube Music player without ads or subscriptions, with background playback, synced lyrics, and offline downloads.",
   "iconURL": "https://raw.githubusercontent.com/NurkhatSaparali/NURSOUND_MusicPlayer/main/iosApp/SimpMusic/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
   "website": "https://github.com/NurkhatSaparali/NURSOUND_MusicPlayer",
   "tintColor": "#1ED760",
   "apps": [
     {
-      "name": "NURSOUND",
-      "bundleIdentifier": "com.nursound.app",
-      "developerName": "NurkhatSaparali (based on SimpMusic)",
-      "subtitle": "YouTube Music + Spotify playlists without ads",
-      "localizedDescription": "NURSOUND v2.9.1: combines YouTube Music & Spotify playlists (login + link import + merge into existing playlists), background audio, synced lyrics, equalizer, offline downloads, Russian & English UI.",
+      "name": "NURSOUND (SimpMusic iOS)",
+      "bundleIdentifier": "com.maxrave.simpmusic",
+      "developerName": "NurkhatSaparali / SimpMusic",
+      "subtitle": "YouTube Music without ads or subscriptions",
+      "localizedDescription": "Free open-source YouTube Music player for iOS (v2.9.0) with background audio playback, synchronized lyrics, equalizer, playlists, offline cache, Russian & English UI.",
       "iconURL": "https://raw.githubusercontent.com/NurkhatSaparali/NURSOUND_MusicPlayer/main/iosApp/SimpMusic/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
       "tintColor": "#1ED760",
       "category": "entertainment",
       "versions": [
         {
-          "version": "2.9.1",
-          "date": "2026-12-23",
-          "size": 35000000,
-          "downloadURL": "https://github.com/NurkhatSaparali/NURSOUND_MusicPlayer/releases/download/nursound-v2.9.1/NURSOUND-v2.9.1-ios-unsigned.ipa",
-          "localizedDescription": "New: Unified Spotify & YouTube playlist importer (sign in to Spotify or paste links, and merge tracks into existing NURSOUND playlists without duplicates).",
+          "version": "2.9.0",
+          "date": "2026-12-19",
+          "size": 34707865,
+          "downloadURL": "https://github.com/maxrave-dev/SimpMusic/releases/download/v2.9.0/SimpMusic-2.9.0-c2162d5-unsigned.ipa",
+          "localizedDescription": "Verified iOS v2.9.0 release (YouTube Music streaming, background audio, synced lyrics, playlists, offline cache, Russian & English UI).",
           "minOSVersion": "16.0"
         }
       ]
